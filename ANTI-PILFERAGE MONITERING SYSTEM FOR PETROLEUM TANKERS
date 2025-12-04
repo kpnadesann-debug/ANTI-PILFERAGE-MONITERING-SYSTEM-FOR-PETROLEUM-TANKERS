@@ -1,0 +1,163 @@
+# ANTI-PILFERAGE MONITORING SYSTEM FOR PETROLEUM TANKERS
+
+def print_line():
+    """Print a horizontal line for better formatting."""
+    print("-" * 60)
+
+
+def get_yes_no(msg):
+    """Helper to get a yes / no answer from the user."""
+    while True:
+        ans = input(msg + " (y/n): ").strip().lower()
+        if ans in ("y", "n"):
+            return ans
+        else:
+            print("Please enter y or n only.")
+
+
+def main():
+    print("ANTI-PILFERAGE MONITORING SYSTEM FOR PETROLEUM TANKERS")
+    print_line()
+
+    tanker_id = input("Enter Tanker ID            : ")
+
+    try:
+        loaded_volume = float(input("Enter Loaded Volume (L)    : "))
+    except ValueError:
+        print("Invalid input. Using default loaded volume = 12000 L")
+        loaded_volume = 12000.0
+
+    try:
+        allowed_loss_percent = float(input("Enter Allowed Loss (%)     : "))
+    except ValueError:
+        print("Invalid input. Using default allowed loss = 0.5%")
+        allowed_loss_percent = 0.5
+
+    print_line()
+    print("Enter allowed route locations in order")
+    print("Example: Depot, Checkpoint, City, Outlet")
+
+    allowed_route = []
+    while True:
+        loc = input("Add location (or just press ENTER to stop): ").strip()
+        if loc == "":
+            break
+        allowed_route.append(loc)
+
+    if len(allowed_route) == 0:
+        print("No route entered. Using default route.")
+        allowed_route = ["Depot", "HighwayCheckpoint", "CityEntry", "RetailOutlet"]
+
+    print_line()
+    print("Now enter trip data at each stop.\n")
+
+    trip_data = []
+    stop_number = 1
+    alerts = []
+
+    while True:
+        print_line()
+        print("Stop number:", stop_number)
+
+        location = input("Enter location name        : ").strip()
+        if location == "":
+            print("Empty location. Ending input.")
+            break
+
+        try:
+            fuel_volume = float(input("Enter current fuel (L)     : "))
+        except ValueError:
+            print("Invalid fuel value. Using 0.")
+            fuel_volume = 0.0
+
+        seal_ok = get_yes_no("Is seal intact")
+        valve_open = get_yes_no("Is unloading valve OPEN")
+
+        stop_info = {
+            "stop": stop_number,
+            "location": location,
+            "fuel": fuel_volume,
+            "seal_ok": (seal_ok == "y"),
+            "valve_open": (valve_open == "y")
+        }
+        trip_data.append(stop_info)
+
+        if location not in allowed_route:
+            msg = f"ALERT: Route deviation detected at {location}."
+            print(msg)
+            alerts.append(msg)
+
+        last_allowed = allowed_route[-1]
+        if (seal_ok == "n") and (location != last_allowed):
+            msg = f"ALERT: Seal broken before reaching final outlet (at {location})."
+            print(msg)
+            alerts.append(msg)
+
+        if len(trip_data) >= 2:
+            prev = trip_data[-2]
+            drop = prev["fuel"] - fuel_volume
+            if drop > 50 and not stop_info["valve_open"]:
+                msg = f"ALERT: Sudden fuel drop of {drop:.1f} L between {prev['location']} and {location}."
+                print(msg)
+                alerts.append(msg)
+
+        stop_number += 1
+
+        more = get_yes_no("Do you want to enter next stop")
+        if more == "n":
+            break
+
+    print_line()
+    print("TRIP SUMMARY")
+    print_line()
+
+    if len(trip_data) == 0:
+        print("No trip data entered. Exiting.")
+        return
+
+    print("{:<5} {:<20} {:>10} {:>10} {:>10}".format(
+        "No", "Location", "Fuel(L)", "Seal", "Valve"
+    ))
+    print_line()
+
+    for s in trip_data:
+        seal_str = "OK" if s["seal_ok"] else "Broken"
+        valve_str = "Open" if s["valve_open"] else "Closed"
+        print("{:<5} {:<20} {:>10.1f} {:>10} {:>10}".format(
+            s["stop"], s["location"], s["fuel"], seal_str, valve_str
+        ))
+
+    final_fuel = trip_data[-1]["fuel"]
+    total_loss = loaded_volume - final_fuel
+    allowed_loss = loaded_volume * allowed_loss_percent / 100.0
+
+    print_line()
+    print("Tanker ID         :", tanker_id)
+    print("Loaded volume  (L):", loaded_volume)
+    print("Final fuel     (L):", final_fuel)
+    print("Total loss     (L):", total_loss)
+    print("Allowed loss   (L):", allowed_loss)
+
+    if total_loss > allowed_loss:
+        msg = "ALERT: Total loss exceeds allowed limit. Possible pilferage."
+        print(msg)
+        alerts.append(msg)
+    else:
+        print("Total loss within allowed limit.")
+
+    print_line()
+    print("ALERTS GENERATED")
+    print_line()
+
+    if len(alerts) == 0:
+        print("No alerts. Trip appears normal.")
+    else:
+        for a in alerts:
+            print("-", a)
+
+    print_line()
+    print("End of Anti-Pilferage Check.")
+
+
+if __name__ == "__main__":
+    main()
